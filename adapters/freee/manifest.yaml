@@ -1,0 +1,13 @@
+# freee adapter manifest — SKELETON.
+#
+# Scope: only settings freee does NOT expose via its API (admin-screen-only
+# configuration). API-backed settings stay with the API/MCP — hybrid rule.
+#
+# Resource definitions live in resources/*.yaml (one file per type).
+# URLs/selectors in them are PLACEHOLDERS to be confirmed against the live UI
+# with the terraform-provider-browser-adapter-generator skill.
+adapter: freee
+# freee会計 web app. (Confirmed by live exploration 2026-12-09; the admin UI
+# lives on secure.freee.co.jp, not p.secure.)
+base_url: https://secure.freee.co.jp
+version: 1

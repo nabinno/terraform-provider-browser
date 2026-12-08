@@ -1,0 +1,16 @@
+# Go
+/terraform-provider-browser
+*.exe
+*.test
+*.out
+vendor/
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Local dev
+dist/

@@ -1,0 +1,88 @@
+# freee / company_profile — 事業所の基本情報 (/company/edit).
+#
+# VERIFIED (read/import): selectors, URL and id source confirmed by live
+# read-only exploration of a freee company on 2026-12-09. The form is a
+# Rails form `#edit_company` with stable ids; it posts to /company/update_company.
+#
+# Why this is a browser adapter (not the API): the accounting API exposes
+# `GET /api/1/companies/{id}` but has NO write endpoint for company info, so it
+# is admin-screen-only.
+#
+# Lifecycle: this is a singleton per company that always pre-exists.
+#   - create / update = apply the declared values to the existing form.
+#   - no `delete:` block => `terraform destroy` only releases it from management
+#     (you cannot delete a company's basic info).
+#
+# create/update's save-success `assert` (.notification.success, "設定が更新され
+# ました。") was confirmed by a real terraform apply on a freee company (2026-12-09): the
+# field was written and read back, then reverted. Every fill is guarded by
+# `when input.x`, so an apply only touches declared fields.
+
+schema:
+  display_name:    { type: string, required: true }   # 事業所名(表示名)
+  name:            { type: string, optional: true }    # 正式名称
+  name_kana:       { type: string, optional: true }    # 正式名称フリガナ
+  zipcode:         { type: string, optional: true }    # 郵便番号
+  prefecture_code: { type: string, optional: true }    # 都道府県 (select value)
+  street_name1:    { type: string, optional: true }    # 市区町村・番地
+  street_name2:    { type: string, optional: true }    # 建物名・部屋番号
+  contact_name:    { type: string, optional: true }    # 担当者名
+  industry_code:   { type: string, optional: true }    # 業種 (select value)
+  head_count:      { type: string, optional: true }    # 従業員数 (select value)
+  # TODO: phone1/phone2/fax are split into a/b/c inputs; model later.
+
+# Singleton: the id is the current company's id (freee's own global).
+id:
+  from: eval
+  js: "String((window.freee && (window.freee.companyId || window.freee.company_id)) || '')"
+
+read:
+  - open: "{{base_url}}/company/edit"
+  - wait: { selector: "#edit_company", timeout_ms: 10000 }
+  - get:  { name: "display_name",    from: "value", selector: "#company_display_name" }
+  - get:  { name: "name",            from: "value", selector: "#company_name" }
+  - get:  { name: "name_kana",       from: "value", selector: "#company_name_kana" }
+  - get:  { name: "zipcode",         from: "value", selector: "#company_address_attributes_zipcode" }
+  - get:  { name: "prefecture_code", from: "value", selector: "#company_address_attributes_prefecture_code" }
+  - get:  { name: "street_name1",    from: "value", selector: "#company_address_attributes_street_name1" }
+  - get:  { name: "street_name2",    from: "value", selector: "#company_address_attributes_street_name2" }
+  - get:  { name: "contact_name",    from: "value", selector: "#company_contact_name" }
+  - get:  { name: "industry_code",   from: "value", selector: "#company_industry_code" }
+  - get:  { name: "head_count",      from: "value", selector: "#company_head_count" }
+
+# create == update: apply the declared values to the existing form, then save.
+update:
+  - open: "{{base_url}}/company/edit"
+  - wait: { selector: "#edit_company", timeout_ms: 10000 }
+  # every fill is guarded: an apply only touches fields present in input and
+  # leaves the rest as the pre-filled form has them (never blanks them).
+  - when: "{{input.display_name}}"
+    do: [ { fill: { selector: "#company_display_name", text: "{{input.display_name}}" } } ]
+  - when: "{{input.name}}"
+    do: [ { fill: { selector: "#company_name", text: "{{input.name}}" } } ]
+  - when: "{{input.name_kana}}"
+    do: [ { fill: { selector: "#company_name_kana", text: "{{input.name_kana}}" } } ]
+  - when: "{{input.zipcode}}"
+    do: [ { fill: { selector: "#company_address_attributes_zipcode", text: "{{input.zipcode}}" } } ]
+  - when: "{{input.prefecture_code}}"
+    do: [ { select: { selector: "#company_address_attributes_prefecture_code", value: "{{input.prefecture_code}}" } } ]
+  - when: "{{input.street_name1}}"
+    do: [ { fill: { selector: "#company_address_attributes_street_name1", text: "{{input.street_name1}}" } } ]
+  - when: "{{input.street_name2}}"
+    do: [ { fill: { selector: "#company_address_attributes_street_name2", text: "{{input.street_name2}}" } } ]
+  - when: "{{input.contact_name}}"
+    do: [ { fill: { selector: "#company_contact_name", text: "{{input.contact_name}}" } } ]
+  - when: "{{input.industry_code}}"
+    do: [ { select: { selector: "#company_industry_code", value: "{{input.industry_code}}" } } ]
+  - when: "{{input.head_count}}"
+    do: [ { select: { selector: "#company_head_count", value: "{{input.head_count}}" } } ]
+  - click: { selector: "#edit_company input[type=submit]" }   # value: 保存
+  # wait (polls, handles the async toast) rather than assert (instantaneous):
+  - wait:  { selector: ".notification.success", timeout_ms: 10000 }   # "設定が更新されました。" (confirmed 2026-12-09)
+
+# create is intentionally omitted: for a pre-existing singleton, Terraform Create
+# applies the declared values, which is the same as update. The engine runs the
+# update steps when create is empty.
+
+import:
+  ref: read

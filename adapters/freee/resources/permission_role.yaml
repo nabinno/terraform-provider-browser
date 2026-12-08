@@ -1,0 +1,73 @@
+# freee / permission_role — UNVERIFIED SKELETON.
+# Selectors, URLs and field ids are PLACEHOLDERS (guesses), NOT confirmed.
+#
+# Member/permission management is absent on some freee plans (e.g. solo/standard):
+# the settings hub has no such entry and /company/user_management is 404
+# (confirmed 2026-12-09). Verifying this adapter needs a plan that has member
+# management (multi-member) — use the adapter-generator skill there.
+# Until then, company_profile.yaml is the verified first adapter on freee.
+#
+# Bring-up order when a suitable company is available: ship read + import first
+# (safe), then create/update, then a guarded delete.
+schema:
+  name:         { type: string,       required: true }
+  description:  { type: string,       optional: true }
+  permissions:  { type: list(string), optional: true }
+  member_count: { type: number,       computed: true }
+
+id:
+  from: url
+  pattern: "/settings/roles/(\\d+)"
+
+read:
+  - open: "{{base_url}}/settings/roles/{{id}}"
+  - wait: { selector: "form[name=role]", timeout_ms: 10000 }
+  - get:  { name: "name",        from: "value", selector: "#role_name" }
+  - get:  { name: "description", from: "value", selector: "#role_description" }
+  - eval:
+      name: "permissions"
+      js: "[...document.querySelectorAll('input.perm:checked')].map(e => e.value)"
+  - eval:
+      name: "member_count"
+      js: "Number(document.querySelector('.role-member-count')?.textContent?.trim() || 0)"
+
+create:                       # Create = apply the declared setting
+  - open: "{{base_url}}/settings/roles/new"
+  - wait: { selector: "#role_name", timeout_ms: 10000 }
+  - fill: { selector: "#role_name", text: "{{input.name}}" }
+  - when: "{{input.description}}"
+    do:
+      - fill: { selector: "#role_description", text: "{{input.description}}" }
+  - foreach: "{{input.permissions}}"
+    do:
+      - check: { selector: "input.perm[value='{{item}}']" }
+  - click:  { selector: "button[type=submit].save-role" }
+  - assert: { selector: ".flash-success" }
+
+update:
+  - open: "{{base_url}}/settings/roles/{{id}}"
+  - wait: { selector: "#role_name", timeout_ms: 10000 }
+  - fill: { selector: "#role_name", text: "{{input.name}}" }
+  - fill: { selector: "#role_description", text: "{{input.description}}" }
+  - eval:
+      name: "_reset"
+      js: "document.querySelectorAll('input.perm:checked').forEach(e => e.click()); true"
+  - foreach: "{{input.permissions}}"
+    do:
+      - check: { selector: "input.perm[value='{{item}}']" }
+  - click:  { selector: "button[type=submit].save-role" }
+  - assert: { selector: ".flash-success" }
+
+# delete present => a genuinely destructive op, so it is guarded. Omit `delete`
+# entirely to make `terraform destroy` only release the role from management
+# (state drop) without changing freee.
+delete:
+  guard: confirm
+  steps:
+    - open:  "{{base_url}}/settings/roles/{{id}}"
+    - click: { selector: "button.delete-role" }
+    - click: { selector: ".modal button.confirm" }
+    - assert: { selector: ".flash-success" }
+
+import:
+  ref: read
