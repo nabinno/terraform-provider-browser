@@ -10,13 +10,14 @@ reached over CDP through [`cb`](https://github.com/nabinno/agent-skills/tree/mai
 (agent-browser-current-browser), so existing login state is reused and no new
 credentials are stored.
 
-> Status: **early, but working for read/import.** Builds with Go 1.22. The
-> read path is verified end-to-end: with Terraform 1.5.7 (`dev_overrides`),
-> `terraform import browser_resource.x freee/company_profile/<id>` and
-> `terraform plan` drive cb against live freee and populate/refresh state.
-> Write verbs (fill/click/select) are implemented but not yet exercised through
-> an `apply`; drift semantics and more adapters are next. Needs a modern Go
-> toolchain and a browser with remote debugging approved (see cb).
+> Status: **early, but working for read/import and a first apply.** Builds and
+> unit-tests on Go 1.22 (CI). The read path is verified end-to-end: with
+> Terraform 1.5.7 (`dev_overrides`), `terraform import
+> browser_resource.x freee/company_profile/<id>` and `terraform plan` drive cb
+> against live freee and populate/refresh state. Write verbs (fill/click/select)
+> have been exercised by a reverted `apply` of `company_profile`; broader apply
+> coverage and more adapters are next. Needs Go 1.22+ and a browser with remote
+> debugging approved (see cb).
 
 ## Why
 
