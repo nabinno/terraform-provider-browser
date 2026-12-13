@@ -13,6 +13,7 @@ package resource
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +23,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/nabinno/terraform-provider-browser/internal/adapter"
+	"github.com/nabinno/terraform-provider-browser/internal/audit"
 	"github.com/nabinno/terraform-provider-browser/internal/browser"
+	"github.com/nabinno/terraform-provider-browser/internal/lock"
 )
+
+// errDestroyRefused is returned (and mapped to a diagnostic) when a guarded
+// delete runs without TPB_CONFIRM_DESTROY=1.
+var errDestroyRefused = errors.New("guarded delete without TPB_CONFIRM_DESTROY=1")
 
 // Config is the provider-level configuration handed to this resource.
 type Config struct {
@@ -31,6 +38,7 @@ type Config struct {
 	Session     string
 	Profile     string
 	CBScript    string
+	AuditLog    string
 }
 
 type resourceModel struct {
@@ -159,6 +167,33 @@ func (r *browserResource) runAndReadBack(ctx context.Context, e *adapter.Engine,
 	return nil
 }
 
+// inputStrings converts the input Map(String) to a plain map for the audit
+// record.
+func inputStrings(ctx context.Context, m types.Map) map[string]string {
+	if m.IsNull() || m.IsUnknown() {
+		return nil
+	}
+	out := map[string]string{}
+	_ = m.ElementsAs(ctx, &out, false)
+	return out
+}
+
+// guardedOp serializes body on the provider's cb session (so Terraform's
+// parallel walk can't interleave steps on one tab) and writes an audit record
+// around it. It reads m.ID after body so a newly resolved id is recorded.
+func (r *browserResource) guardedOp(ctx context.Context, op string, m *resourceModel, body func() error) error {
+	release, err := lock.Acquire(r.cfg.Session)
+	if err != nil {
+		return err
+	}
+	defer release()
+	entry := audit.Start(op, m.Adapter.ValueString(), m.Type.ValueString(),
+		m.ID.ValueString(), r.cfg.Session, r.cfg.AuditLog, inputStrings(ctx, m.Input))
+	bodyErr := body()
+	entry.Finish(ctx, m.ID.ValueString(), bodyErr)
+	return bodyErr
+}
+
 func (r *browserResource) Create(ctx context.Context, req fwresource.CreateRequest, resp *fwresource.CreateResponse) {
 	var m resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
@@ -174,7 +209,9 @@ func (r *browserResource) Create(ctx context.Context, req fwresource.CreateReque
 	if len(steps) == 0 {
 		steps = res.Update // singleton / pre-existing: create == apply
 	}
-	if err := r.runAndReadBack(ctx, e, res, &m, steps); err != nil {
+	if err := r.guardedOp(ctx, "create", &m, func() error {
+		return r.runAndReadBack(ctx, e, res, &m, steps)
+	}); err != nil {
 		resp.Diagnostics.AddError("browser create failed", err.Error())
 		return
 	}
@@ -192,7 +229,9 @@ func (r *browserResource) Read(ctx context.Context, req fwresource.ReadRequest, 
 		resp.Diagnostics.AddError("adapter", errOrUnknown(err, m.Type.ValueString()))
 		return
 	}
-	if err := r.runAndReadBack(ctx, e, res, &m, nil); err != nil {
+	if err := r.guardedOp(ctx, "read", &m, func() error {
+		return r.runAndReadBack(ctx, e, res, &m, nil)
+	}); err != nil {
 		resp.Diagnostics.AddError("browser read failed", err.Error())
 		return
 	}
@@ -210,7 +249,9 @@ func (r *browserResource) Update(ctx context.Context, req fwresource.UpdateReque
 		resp.Diagnostics.AddError("adapter", errOrUnknown(err, m.Type.ValueString()))
 		return
 	}
-	if err := r.runAndReadBack(ctx, e, res, &m, res.Update); err != nil {
+	if err := r.guardedOp(ctx, "update", &m, func() error {
+		return r.runAndReadBack(ctx, e, res, &m, res.Update)
+	}); err != nil {
 		resp.Diagnostics.AddError("browser update failed", err.Error())
 		return
 	}
@@ -228,20 +269,26 @@ func (r *browserResource) Delete(ctx context.Context, req fwresource.DeleteReque
 		resp.Diagnostics.AddError("adapter", errOrUnknown(err, m.Type.ValueString()))
 		return
 	}
-	if len(res.Delete.Steps) == 0 {
-		return // release-only: the framework removes the resource from state
-	}
-	if res.Delete.Guard == "confirm" && !e.ConfirmDestroy {
+	// Every destroy attempt is audited, including a release-only (no delete
+	// steps) and a guard refusal.
+	err = r.guardedOp(ctx, "delete", &m, func() error {
+		if len(res.Delete.Steps) == 0 {
+			return nil // release-only: the framework drops it from state; SaaS unchanged
+		}
+		if res.Delete.Guard == "confirm" && !e.ConfirmDestroy {
+			return errDestroyRefused
+		}
+		in, errs := inputAsAny(ctx, m.Input)
+		if len(errs) > 0 {
+			return errs[0]
+		}
+		return e.Run(ctx, res.Delete.Steps, &adapter.Scope{ID: m.ID.ValueString(), Input: in})
+	})
+	switch {
+	case errors.Is(err, errDestroyRefused):
 		resp.Diagnostics.AddError("destroy refused",
 			"this resource has a guarded delete; set TPB_CONFIRM_DESTROY=1 to allow it")
-		return
-	}
-	in, errs := inputAsAny(ctx, m.Input)
-	if len(errs) > 0 {
-		resp.Diagnostics.AddError("input", errs[0].Error())
-		return
-	}
-	if err := e.Run(ctx, res.Delete.Steps, &adapter.Scope{ID: m.ID.ValueString(), Input: in}); err != nil {
+	case err != nil:
 		resp.Diagnostics.AddError("browser delete failed", err.Error())
 	}
 }

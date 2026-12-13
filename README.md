@@ -98,6 +98,17 @@ For keeping adapters in your own Terraform-management repo (a
 - `cb` scoping (profile / tab group) bounds the blast radius. Note that the CDP
   connection can technically control the whole browser — scoping is a guardrail
   against mistakes, not a security boundary.
+- **Operations are serialized per cb session.** A browser tab can run only one
+  multi-step operation at a time, so the provider takes a per-session lock for
+  each CRUD op — in-process (so Terraform's parallel walk can't interleave steps
+  on one tab) and, on unix, cross-process via an advisory file lock (so two
+  concurrent runs against the same session can't either).
+- **Audit trail.** Set `audit_log` (or `TPB_AUDIT_LOG`) to append one JSON line
+  per operation — time, op, adapter, type, id, actor, session, declared input,
+  outcome, and duration. `TPB_ACTOR` sets the actor (e.g. a CI principal);
+  otherwise it is `user@host`. Every operation is also logged via `tflog`. The
+  file may contain input values (same sensitivity as state) — pick its path and
+  retention accordingly.
 
 ## Development
 
