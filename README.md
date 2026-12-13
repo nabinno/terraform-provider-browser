@@ -98,6 +98,40 @@ For keeping adapters in your own Terraform-management repo (a
   connection can technically control the whole browser — scoping is a guardrail
   against mistakes, not a security boundary.
 
+## Development
+
+Requires Go 1.22+ (pinned in `go.mod` / `.go-version`). To exercise it
+end-to-end you also need Terraform ≥ 1.0 (the plugin-framework speaks protocol
+6) and a browser with `cb` (agent-browser-current-browser).
+
+```sh
+make build   # compile all packages
+make test    # unit tests (adapter engine; no browser needed)
+make vet
+```
+
+To run a local Terraform against your build, install the binary and point
+Terraform at it with `dev_overrides` (no registry, no `terraform init` for this
+provider):
+
+```sh
+go install ./cmd/terraform-provider-browser   # into $(go env GOPATH)/bin
+```
+
+`~/.terraformrc`:
+
+```hcl
+provider_installation {
+  dev_overrides {
+    "nabinno/browser" = "/home/you/go/bin"   # the dir holding the binary
+  }
+  direct {}
+}
+```
+
+Then `terraform plan` / `terraform import` in your config drive `cb` against the
+live UI. Terraform prints a warning that `dev_overrides` is in effect — expected.
+
 ## License
 
 MIT. See `LICENSE`.
