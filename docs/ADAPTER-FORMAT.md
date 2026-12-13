@@ -5,8 +5,13 @@ UI. The provider loads adapters at runtime (no recompile per SaaS) from
 `adapters_dir`. The directory name is the adapter key used in
 `resource "browser_resource" { adapter = "<key>" }`.
 
+The engine is generic and adapter-agnostic; it ships no adapters of its own.
+You own your adapters in your own repo (next to your `.tf` and state) and point
+`adapters_dir` at them. Reference examples ship under `examples/adapters/`; copy
+one in and adjust it to your account's live UI.
+
 ```
-adapters/<key>/
+<adapters_dir>/<key>/
   manifest.yaml          # adapter: <key>, base_url, version
   resources/<type>.yaml  # one Resource per file; file stem is <type>
   tests/                 # fixtures + golden read output (maintainer skill)
@@ -160,6 +165,8 @@ The engine drives the browser through `cb`:
 
 ## Worked example
 
-See `adapters/freee/resources/permission_role.yaml` for a full (skeleton)
-example covering `read`, `create`, `update`, `delete`, and `import` for a freee
-admin-UI setting, and `adapters/freee/manifest.yaml` for the adapter metadata.
+See the `freee` adapter under `examples/adapters/freee/`:
+`resources/company_profile.yaml` (verified read/import + apply) and
+`resources/permission_role.yaml` (a fuller skeleton covering `read`, `create`,
+`update`, a guarded `delete`, and `import`), with adapter metadata in
+`manifest.yaml`.

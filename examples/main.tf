@@ -9,6 +9,13 @@
 #      Put that name in `session` below. (`cb ensure` reuses the session if its
 #      daemon is alive, else creates it under that exact name.)
 #   3. Signed in to freee in that Chrome profile.
+#   4. Adapters. This file is self-contained: adapters_dir points at the bundled
+#      examples/adapters here so `terraform plan` works out of the box. In your
+#      own setup, the provider ships no adapters — copy the one you need into
+#      your repo and own it there:
+#          cp -r examples/adapters/freee ./adapters/freee
+#      then adjust its selectors to your live UI (adapter-generator/-maintainer
+#      skills) and point adapters_dir at YOUR adapters.
 
 terraform {
   required_providers {
@@ -19,9 +26,9 @@ terraform {
 }
 
 provider "browser" {
-  adapters_dir = "${path.module}/../adapters"
-  session      = "cb-tf-freee" # from `cb ensure cb-tf-freee …`
-  profile      = "Work"                 # optional cb scope
+  adapters_dir = "${path.module}/adapters" # YOUR adapters (copied from the reference repo)
+  session      = "cb-tf-freee"             # from `cb ensure cb-tf-freee …`
+  profile      = "Work"                    # optional cb scope
 }
 
 resource "browser_resource" "accounting_role" {

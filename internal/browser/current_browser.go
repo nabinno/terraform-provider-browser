@@ -10,7 +10,7 @@
 //	cb <session> done
 //
 // Builds with Go 1.22; the read path is exercised end-to-end via terraform
-// import against live freee (see adapters/freee).
+// import against live freee (reference adapter in examples/adapters/freee).
 package browser
 
 import (

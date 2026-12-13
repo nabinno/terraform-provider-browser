@@ -3,10 +3,15 @@
 Shared contract for all adapters — the authoritative spec is
 [`../../docs/ADAPTER-FORMAT.md`](../../docs/ADAPTER-FORMAT.md).
 
-An adapter is a directory:
+This is the **only** adapter material under version control in the engine: it is
+generic and ships no adapters of its own. You own your adapters in your own repo
+and point `adapters_dir` at them; reference examples live under
+`examples/adapters/` (copy and adjust).
+
+An adapter is a directory (in *your* `adapters_dir`):
 
 ```
-adapters/<saas>/
+<adapters_dir>/<saas>/
   manifest.yaml          # adapter: <key>, base_url, version
   resources/<type>.yaml  # one Resource per file (schema/id/read/create/update/delete/import)
   tests/                 # fixtures and golden read output for the maintainer skill

@@ -14,9 +14,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Adapter is one SaaS, stored as a directory:
+// Adapter is one SaaS, stored as a directory under the user's adapters_dir:
 //
-//	adapters/<key>/
+//	<adapters_dir>/<key>/
 //	  manifest.yaml            # adapter/base_url/version (this struct's yaml fields)
 //	  resources/<type>.yaml    # one Resource per file; keyed by file name stem
 //	  tests/                   # fixtures/golden for the maintainer skill

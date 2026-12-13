@@ -31,28 +31,44 @@ credentials are stored.
 ## How it fits together
 
 ```
-Terraform core ── terraform-provider-browser (engine) ── cb ── your Chrome (CDP)
+Terraform core ── terraform-provider-browser (engine, this repo) ── cb ── your Chrome (CDP)
                           │
-                          └── adapters/<saas>/        (manifest.yaml + resources/*.yaml)
-
-adapters are produced by the adapter-generator skill and kept working by the
-adapter-maintainer skill (both in nabinno/agent-skills).
+                          └── adapters_dir/<saas>/    (manifest.yaml + resources/*.yaml)
+                                 │  lives in YOUR repo, not here
+                                 └── seeded by copying a reference adapter,
+                                     then kept working by the adapter skills.
 ```
 
-- **Engine (this repo):** a generic provider. It does not hard-code any SaaS; it
-  loads adapters at runtime and interprets their steps.
-- **Adapters (`adapters/`):** one directory per SaaS
-  (`manifest.yaml` + `resources/<type>.yaml`). See `docs/ADAPTER-FORMAT.md`.
-  The first target is `freee` (see `adapters/freee/`).
+- **Engine (this repo):** a generic provider. It does not hard-code any SaaS and
+  it ships no adapters of its own; it loads them at runtime from a single
+  `adapters_dir` and interprets their steps. The only adapter material under
+  version control here is `adapters/sdk/` (the shared contract) — see
+  `docs/ADAPTER-FORMAT.md`.
+- **Adapters live in your repo.** One directory per SaaS
+  (`manifest.yaml` + `resources/<type>.yaml`). Because the right selectors and
+  flows differ per account/plan/locale and drift as the UI changes, the base is
+  **yours to own**: keep adapters next to your `.tf`/state, point `adapters_dir`
+  at them. Reference examples (e.g. `freee`) ship under
+  [`examples/adapters/`](examples/adapters/) — copy what you need into your own
+  repo and adjust.
+- **Skills:** adapters are produced by the adapter-generator skill and kept
+  working by the adapter-maintainer skill (both in nabinno/agent-skills).
 
 ## Usage sketch
 
-See `examples/main.tf`. In short:
+See `examples/main.tf`, a self-contained example that loads the bundled
+`examples/adapters/freee`. For your own setup, seed your repo's `adapters/` from
+a reference adapter and own it there:
+
+```sh
+# copy the adapter you need into your own repo and own it there:
+cp -r examples/adapters/freee adapters/freee
+```
 
 ```hcl
 provider "browser" {
-  adapters_dir = "./adapters"
-  session      = "cb-xxxx"   # a cb session you created with `cb new`
+  adapters_dir = "./adapters"   # YOUR repo's adapters, not this provider's
+  session      = "cb-xxxx"      # a cb session you created with `cb new`
 }
 
 resource "browser_resource" "accounting_role" {
