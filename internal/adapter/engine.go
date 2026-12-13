@@ -1,9 +1,8 @@
 // engine.go interprets an adapter's declarative steps against a browser.Client.
-// It is the adapter runtime that the Terraform CRUD methods call.
-//
-// The read path (open/wait/get/eval/foreach/when + ResolveID) is exercised
-// end-to-end via terraform import against live freee; write verbs
-// (click/fill/select) are implemented but not yet run through an apply.
+// It is the adapter runtime that the Terraform CRUD methods call: the verbs
+// (open/wait/click/fill/type/select/check/uncheck/press/get/eval/assert), the
+// foreach/when control forms, and ResolveID. Verification status lives in the
+// README, not here.
 package adapter
 
 import (

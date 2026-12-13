@@ -1,6 +1,5 @@
 module github.com/nabinno/terraform-provider-browser
 
-// WIP scaffold. Run `go mod tidy` with Go 1.21+ to pin exact versions.
 go 1.22.0
 
 toolchain go1.22.12

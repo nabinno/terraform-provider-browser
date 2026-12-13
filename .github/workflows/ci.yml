@@ -18,3 +18,9 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go test ./...
+      - name: engine ships no adapters (manifests only under examples/)
+        run: |
+          found=$(find . -name manifest.yaml -not -path './examples/*' -not -path './.git/*')
+          if [ -n "$found" ]; then
+            echo "bundled adapter outside examples/:"; echo "$found"; exit 1
+          fi
