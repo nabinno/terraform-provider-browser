@@ -6,7 +6,7 @@ by driving a real, already-signed-in browser instead of calling HTTP.
 Each managed resource's Create / Read / Update / Delete is executed as a short
 sequence of browser steps (navigate, fill, click, read back) described
 declaratively in a per-SaaS **adapter**. The browser is the user's own Chrome,
-reached over CDP through [`cb`](https://github.com/nabinno/agent-skills/tree/main/agent-browser-current-browser)
+reached over CDP through [`cb`](https://github.com/nabinno/agent-skills/tree/main/skills/agent-browser/agent-browser-current-browser)
 (agent-browser-current-browser), so existing login state is reused and no new
 credentials are stored.
 
@@ -52,7 +52,8 @@ Terraform core ── terraform-provider-browser (engine, this repo) ── cb �
   [`examples/adapters/`](examples/adapters/) — copy what you need into your own
   repo and adjust.
 - **Skills:** adapters are produced by the adapter-generator skill and kept
-  working by the adapter-maintainer skill (both in nabinno/agent-skills).
+  working by the adapter-maintainer skill (both under nabinno/agent-skills at
+  `skills/terraform-provider-browser/`).
 
 ## Usage sketch
 
@@ -81,6 +82,10 @@ resource "browser_resource" "accounting_role" {
   lifecycle { prevent_destroy = true }   # irreversible UI actions are gated
 }
 ```
+
+For keeping adapters in your own Terraform-management repo (a
+`terraform/environment/<category>/<resource>.tf` layout with adapters under
+`terraform/adapters/`), see [`examples/control-repo/`](examples/control-repo/).
 
 ## Safety
 

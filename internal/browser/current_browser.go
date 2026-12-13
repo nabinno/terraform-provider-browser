@@ -25,7 +25,7 @@ import (
 // Client is one pinned cb session. The provider creates it (cb new) and passes
 // the name; a run reuses it across steps.
 type Client struct {
-	Script  string // path to agent-skills/.../scripts/cb
+	Script  string // path to agent-skills skills/agent-browser/agent-browser-current-browser/scripts/cb
 	Session string // e.g. cb-1208074227-e31bb9
 	Profile string // cb scope (informational; set at `cb new` time)
 }
