@@ -9,6 +9,7 @@ package provider
 
 import (
 	"context"
+	"os"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -23,6 +24,7 @@ type providerModel struct {
 	Session     types.String `tfsdk:"session"`
 	Profile     types.String `tfsdk:"profile"`
 	CBScript    types.String `tfsdk:"cb_script"`
+	AuditLog    types.String `tfsdk:"audit_log"`
 }
 
 type browserProvider struct {
@@ -43,6 +45,7 @@ func (p *browserProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 			"session":      schema.StringAttribute{Optional: true},
 			"profile":      schema.StringAttribute{Optional: true},
 			"cb_script":    schema.StringAttribute{Optional: true},
+			"audit_log":    schema.StringAttribute{Optional: true},
 		},
 	}
 }
@@ -61,11 +64,16 @@ func (p *browserProvider) Configure(ctx context.Context, req provider.ConfigureR
 	if cb == "" {
 		cb = "cb" // rely on PATH; most setups pass an absolute path.
 	}
+	auditLog := pm.AuditLog.ValueString()
+	if auditLog == "" {
+		auditLog = os.Getenv("TPB_AUDIT_LOG")
+	}
 	p.cfg = resource.Config{
 		AdaptersDir: pm.AdaptersDir.ValueString(),
 		Session:     pm.Session.ValueString(),
 		Profile:     pm.Profile.ValueString(),
 		CBScript:    cb,
+		AuditLog:    auditLog,
 	}
 	resp.ResourceData = &p.cfg
 }
